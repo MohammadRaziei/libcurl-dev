@@ -90,22 +90,13 @@ ExternalProject_Add(openssl_ep
   BINARY_DIR        ${BUILD_DIR}/openssl
   INSTALL_DIR       ${INSTALL_DIR}
 
-  CONFIGURE_COMMAND ${CMAKE_COMMAND} -E echo "==> Configuring OpenSSL" &&
-                    ${ROOT_DIR}/openssl/Configure
+  CONFIGURE_COMMAND ${ROOT_DIR}/openssl/Configure
                       --prefix=${INSTALL_DIR}
                       --openssldir=${INSTALL_DIR}/ssl
                       shared
 
-  BUILD_COMMAND     ${CMAKE_COMMAND} -E echo "==> Building OpenSSL" && $(MAKE)
-  INSTALL_COMMAND   /bin/sh -c "
-                      echo '==> Installing OpenSSL' &&
-                      $(MAKE) install_sw &&
-                      echo '==> Normalizing lib dir' &&
-                      mkdir -p '${INSTALL_DIR}/lib' &&
-                      if [ -d '${INSTALL_DIR}/lib64' ]; then
-                        cp -a '${INSTALL_DIR}/lib64/.' '${INSTALL_DIR}/lib/';
-                      fi
-                    "
+  BUILD_COMMAND     make -j8
+  INSTALL_COMMAND   make install_sw
 
   LOG_CONFIGURE     ON
   LOG_BUILD         ON
@@ -115,6 +106,7 @@ ExternalProject_Add(openssl_ep
 # -------------------------------------------------------
 # curl
 # -------------------------------------------------------
+ 
 ExternalProject_Add(curl_ep
   DEPENDS           zlib_ep openssl_ep
   SOURCE_DIR        ${ROOT_DIR}/curl
@@ -128,15 +120,26 @@ ExternalProject_Add(curl_ep
     -DCURL_ZLIB=ON
     -DCURL_USE_OPENSSL=ON
     -DCURL_USE_LIBPSL=OFF
+
+    # Tell curl where our deps are
     -DZLIB_INCLUDE_DIR=${INSTALL_DIR}/include
     -DZLIB_LIBRARY=${INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
     -DOPENSSL_ROOT_DIR=${INSTALL_DIR}
     -DOPENSSL_USE_STATIC_LIBS=OFF
+
+    # Add RPATH settings
+    -DCMAKE_BUILD_RPATH=$ORIGIN/../lib
+    -DCMAKE_INSTALL_RPATH=$ORIGIN/../lib
+    -DCMAKE_SKIP_BUILD_RPATH=FALSE
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=FALSE
+    -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=TRUE
+
   BUILD_BYPRODUCTS  ${INSTALL_DIR}/bin/curl
   LOG_CONFIGURE     ON
   LOG_BUILD         ON
   LOG_INSTALL       ON
 )
+
 
 
 # Add dependency so curl installation happens during build
@@ -146,11 +149,11 @@ add_dependencies(cylibcurl curl_ep)
 add_library(curl_interface INTERFACE)
 
 target_include_directories(curl_interface INTERFACE
-    ${CURL_INSTALL_DIR}/include
+    ${INSTALL_DIR}/include
 )
 
 target_link_directories(curl_interface INTERFACE
-    ${CURL_INSTALL_DIR}/lib
+    ${INSTALL_DIR}/lib
 )
 
 target_link_libraries(curl_interface INTERFACE
@@ -173,6 +176,6 @@ install(TARGETS cylibcurl
 )
 
 # Copy curl installation to Python module directory
-install(DIRECTORY ${CURL_INSTALL_DIR}/
-    DESTINATION libcurl/curl
+install(DIRECTORY ${INSTALL_DIR}/
+    DESTINATION libcurl/build
 )
