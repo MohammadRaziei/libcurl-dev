@@ -93,7 +93,7 @@ ExternalProject_Add(openssl_ep
   CONFIGURE_COMMAND ${ROOT_DIR}/openssl/Configure
                       --prefix=${INSTALL_DIR}
                       --openssldir=${INSTALL_DIR}/ssl
-                      shared
+                      static
 
   BUILD_COMMAND     make -j8
   INSTALL_COMMAND   make install_sw
@@ -102,6 +102,7 @@ ExternalProject_Add(openssl_ep
   LOG_BUILD         ON
   LOG_INSTALL       ON
 )
+
 
 # -------------------------------------------------------
 # curl
