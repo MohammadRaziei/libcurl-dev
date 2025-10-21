@@ -45,13 +45,12 @@ set_target_properties(cylibcurl PROPERTIES
 
 # Set curl install and build directories
 set(CURL_INSTALL_DIR ${CMAKE_BINARY_DIR}/curl/install)
-set(CURL_BUILD_DIR ${CMAKE_BINARY_DIR}/curl/build)
 
 # Build zlib using ExternalProject
 include(ExternalProject)
-ExternalProject_Add(zlib_external
+ExternalProject_Add(install_zlib
     SOURCE_DIR ${CMAKE_SOURCE_DIR}/src/third_party/zlib
-    BINARY_DIR ${CMAKE_BINARY_DIR}/zlib_build
+    BINARY_DIR ${CMAKE_BINARY_DIR}/zlib/build
     INSTALL_DIR ${CURL_INSTALL_DIR}
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${CURL_INSTALL_DIR}
@@ -67,16 +66,16 @@ ExternalProject_Add(zlib_external
 
 # Build curl using ExternalProject with zlib dependency
 ExternalProject_Add(install_curl
-    DEPENDS zlib_external
+    DEPENDS install_zlib
     SOURCE_DIR ${CMAKE_SOURCE_DIR}/src/third_party/curl
-    BINARY_DIR ${CURL_BUILD_DIR}
+    BINARY_DIR ${CMAKE_BINARY_DIR}/curl/build
     INSTALL_DIR ${CURL_INSTALL_DIR}
     CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${CURL_INSTALL_DIR}
         -DCMAKE_INSTALL_LIBDIR=lib
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
         -DBUILD_SHARED_LIBS=ON
-        -DBUILD_CURL_EXE=OFF
+        -DBUILD_CURL_EXE=ON
         -DBUILD_TESTING=OFF
         -DUSE_MANUAL=OFF
         -DUSE_OPENSSL=OFF
