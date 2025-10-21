@@ -1,7 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(${SKBUILD_PROJECT_NAME})
-# Set Python module name (should match the .pyx filename)
-string(REPLACE "-" "_" MODULE_NAME ${SKBUILD_PROJECT_NAME})
+project(libcurl)
 
 # Set C++ standard
 set(CMAKE_CXX_STANDARD 11)
@@ -33,12 +31,12 @@ find_package(Cython MODULE REQUIRED VERSION 3.0)
 include(UseCython)
 
 # Configure Cython module
-cython_transpile(src/libcurl/cylibcurl.pyx LANGUAGE CXX OUTPUT_VARIABLE curl_file)
+cython_transpile(src/libcurl/cylibcurl.pyx LANGUAGE CXX OUTPUT_VARIABLE cylibcurl_file)
 
 # Create Python module
-python_add_library(${MODULE_NAME} MODULE "${curl_file}" WITH_SOABI)
+python_add_library(cylibcurl MODULE "${cylibcurl_file}" WITH_SOABI)
 
-set_target_properties(${MODULE_NAME} PROPERTIES
+set_target_properties(cylibcurl PROPERTIES
     INSTALL_RPATH "$ORIGIN/curl/lib"
     BUILD_RPATH "$ORIGIN/curl/lib"
     SKIP_RPATH FALSE
@@ -68,7 +66,7 @@ ExternalProject_Add(zlib_external
 )
 
 # Build curl using ExternalProject with zlib dependency
-ExternalProject_Add(curl_external
+ExternalProject_Add(install_curl
     DEPENDS zlib_external
     SOURCE_DIR ${CMAKE_SOURCE_DIR}/src/third_party/curl
     BINARY_DIR ${CURL_BUILD_DIR}
@@ -102,14 +100,8 @@ ExternalProject_Add(curl_external
     LOG_INSTALL ON
 )
 
-# Create a custom target for curl installation
-add_custom_target(install_curl
-    DEPENDS curl_external
-    COMMENT "Installing curl to ${CURL_INSTALL_DIR}"
-)
-
 # Add dependency so curl installation happens during build
-add_dependencies(${MODULE_NAME} install_curl)
+add_dependencies(cylibcurl install_curl)
 
 # Create interface library for curl
 add_library(curl_interface INTERFACE)
@@ -127,14 +119,21 @@ target_link_libraries(curl_interface INTERFACE
 )
 
 # Link curl interface to the main module
-target_link_libraries(${MODULE_NAME} PRIVATE curl_interface)
+target_link_libraries(cylibcurl PRIVATE curl_interface)
 
 # Install the Python module
-install(TARGETS ${MODULE_NAME}
-    DESTINATION ${SKBUILD_PROJECT_NAME}
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/src/libcurl
+    DESTINATION .
+    FILES_MATCHING 
+    PATTERN 
+    "*.py"
+)
+
+install(TARGETS cylibcurl
+    DESTINATION libcurl
 )
 
 # Copy curl installation to Python module directory
 install(DIRECTORY ${CURL_INSTALL_DIR}/
-    DESTINATION ${SKBUILD_PROJECT_NAME}/curl
+    DESTINATION libcurl/curl
 )

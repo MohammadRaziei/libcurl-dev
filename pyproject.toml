@@ -2,12 +2,11 @@
 requires = [
     "scikit-build-core[pyproject]",
     "cython",
-    "cython-cmake",
 ]
 build-backend = "scikit_build_core.build"
 
 [project]
-name = "cylibcurl"
+name = "libcurl-dev"
 version = "0.1.0"
 description = "Python bindings for libcurl using Cython"
 authors = [
@@ -31,7 +30,7 @@ dependencies = [
 ]
 
 [project.scripts]
-cylibcurl = "cylibcurl.__main__:main"
+libcurl = "libcurl.__main__:main"
 
 [project.optional-dependencies]
 dev = [
@@ -44,13 +43,10 @@ dev = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/mohammadraziei/cylibcurl"
-"Bug Tracker" = "https://github.com/mohammadraziei/cylibcurl/issues"
-"Document" = "https://mohammadraziei.github.io/cylibcurl"
+"Homepage" = "https://github.com/mohammadraziei/libcurl-dev"
+"Bug Tracker" = "https://github.com/mohammadraziei/libcurl-dev/issues"
+"Document" = "https://mohammadraziei.github.io/libcurl-dev"
 
-
-[tool.setuptools.package-dir]
-cylibcurl = "src/cylibcurl"
 
 [tool.scikit-build.cmake]
 version = ">=3.15"
