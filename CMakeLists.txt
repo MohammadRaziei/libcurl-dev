@@ -43,64 +43,104 @@ set_target_properties(cylibcurl PROPERTIES
     INSTALL_RPATH_USE_LINK_PATH TRUE
 )
 
-# Set curl install and build directories
-set(CURL_INSTALL_DIR ${CMAKE_BINARY_DIR}/curl/install)
-
-# Build zlib using ExternalProject
 include(ExternalProject)
-ExternalProject_Add(install_zlib
-    SOURCE_DIR ${CMAKE_SOURCE_DIR}/src/third_party/zlib
-    BINARY_DIR ${CMAKE_BINARY_DIR}/zlib/build
-    INSTALL_DIR ${CURL_INSTALL_DIR}
-    CMAKE_ARGS
-        -DCMAKE_INSTALL_PREFIX=${CURL_INSTALL_DIR}
-        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-        -DBUILD_SHARED_LIBS=ON
-    BUILD_BYPRODUCTS
-        ${CURL_INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
-    LOG_DOWNLOAD OFF
-    LOG_CONFIGURE ON
-    LOG_BUILD ON
-    LOG_INSTALL ON
+# Set curl install and build directories
+
+
+
+# -------------------------------------------------------
+# Layout
+# -------------------------------------------------------
+set(ROOT_DIR       "${CMAKE_SOURCE_DIR}/src/third_party")
+set(BUILD_DIR      "${CMAKE_BINARY_DIR}/extern")          # use standard build directory
+set(INSTALL_DIR    "${BUILD_DIR}/install")                # where everything installs
+
+file(MAKE_DIRECTORY "${BUILD_DIR}")
+file(MAKE_DIRECTORY "${INSTALL_DIR}/lib")
+
+set(SUB_CMAKE_COMMON_ARGS
+  -DCMAKE_BUILD_TYPE=Release
+  -DCMAKE_INSTALL_PREFIX=${INSTALL_DIR}
+  -DBUILD_SHARED_LIBS=ON
+  -DCMAKE_VERBOSE_MAKEFILE=ON
+  -DCMAKE_BUILD_RPATH=${INSTALL_DIR}/lib
+  -DCMAKE_INSTALL_RPATH=${INSTALL_DIR}/lib
 )
 
-# Build curl using ExternalProject with zlib dependency
-ExternalProject_Add(install_curl
-    DEPENDS install_zlib
-    SOURCE_DIR ${CMAKE_SOURCE_DIR}/src/third_party/curl
-    BINARY_DIR ${CMAKE_BINARY_DIR}/curl/build
-    INSTALL_DIR ${CURL_INSTALL_DIR}
-    CMAKE_ARGS
-        -DCMAKE_INSTALL_PREFIX=${CURL_INSTALL_DIR}
-        -DCMAKE_INSTALL_LIBDIR=lib
-        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
-        -DBUILD_SHARED_LIBS=ON
-        -DBUILD_CURL_EXE=ON
-        -DBUILD_TESTING=OFF
-        -DUSE_MANUAL=OFF
-        -DUSE_OPENSSL=OFF
-        -DENABLE_MANUAL=OFF
-        -DCURL_ZLIB=ON
-        -DCURL_BROTLI=OFF
-        -DCURL_ZSTD=OFF
-        -DUSE_NGHTTP2=OFF
-        -DCURL_USE_LIBPSL=OFF
-        -DCURL_USE_LIBIDN2=OFF
-        -DZLIB_FOUND=TRUE
-        -DZLIB_INCLUDE_DIR=${CURL_INSTALL_DIR}/include
-        -DZLIB_LIBRARY=${CURL_INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
-        -DZLIB_LIBRARIES=${CURL_INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
-        -DZLIB_VERSION_STRING=1.2.13
-    BUILD_BYPRODUCTS
-        ${CURL_INSTALL_DIR}/lib/libcurl${CMAKE_SHARED_LIBRARY_SUFFIX}
-    LOG_DOWNLOAD OFF
-    LOG_CONFIGURE ON
-    LOG_BUILD ON
-    LOG_INSTALL ON
+# -------------------------------------------------------
+# zlib
+# -------------------------------------------------------
+ExternalProject_Add(zlib_ep
+  SOURCE_DIR        ${ROOT_DIR}/zlib
+  BINARY_DIR        ${BUILD_DIR}/zlib
+  INSTALL_DIR       ${INSTALL_DIR}
+  CMAKE_ARGS        ${SUB_CMAKE_COMMON_ARGS}
+  BUILD_BYPRODUCTS  ${INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
+  LOG_CONFIGURE     ON
+  LOG_BUILD         ON
+  LOG_INSTALL       ON
 )
+
+# -------------------------------------------------------
+# OpenSSL
+# -------------------------------------------------------
+ExternalProject_Add(openssl_ep
+  DEPENDS           zlib_ep
+  SOURCE_DIR        ${ROOT_DIR}/openssl
+  BINARY_DIR        ${BUILD_DIR}/openssl
+  INSTALL_DIR       ${INSTALL_DIR}
+
+  CONFIGURE_COMMAND ${CMAKE_COMMAND} -E echo "==> Configuring OpenSSL" &&
+                    ${ROOT_DIR}/openssl/Configure
+                      --prefix=${INSTALL_DIR}
+                      --openssldir=${INSTALL_DIR}/ssl
+                      shared
+
+  BUILD_COMMAND     ${CMAKE_COMMAND} -E echo "==> Building OpenSSL" && $(MAKE)
+  INSTALL_COMMAND   /bin/sh -c "
+                      echo '==> Installing OpenSSL' &&
+                      $(MAKE) install_sw &&
+                      echo '==> Normalizing lib dir' &&
+                      mkdir -p '${INSTALL_DIR}/lib' &&
+                      if [ -d '${INSTALL_DIR}/lib64' ]; then
+                        cp -a '${INSTALL_DIR}/lib64/.' '${INSTALL_DIR}/lib/';
+                      fi
+                    "
+
+  LOG_CONFIGURE     ON
+  LOG_BUILD         ON
+  LOG_INSTALL       ON
+)
+
+# -------------------------------------------------------
+# curl
+# -------------------------------------------------------
+ExternalProject_Add(curl_ep
+  DEPENDS           zlib_ep openssl_ep
+  SOURCE_DIR        ${ROOT_DIR}/curl
+  BINARY_DIR        ${BUILD_DIR}/curl
+  INSTALL_DIR       ${INSTALL_DIR}
+  CMAKE_ARGS
+    ${SUB_CMAKE_COMMON_ARGS}
+    -DBUILD_CURL_EXE=ON
+    -DBUILD_TESTING=OFF
+    -DUSE_MANUAL=OFF
+    -DCURL_ZLIB=ON
+    -DCURL_USE_OPENSSL=ON
+    -DCURL_USE_LIBPSL=OFF
+    -DZLIB_INCLUDE_DIR=${INSTALL_DIR}/include
+    -DZLIB_LIBRARY=${INSTALL_DIR}/lib/libz${CMAKE_SHARED_LIBRARY_SUFFIX}
+    -DOPENSSL_ROOT_DIR=${INSTALL_DIR}
+    -DOPENSSL_USE_STATIC_LIBS=OFF
+  BUILD_BYPRODUCTS  ${INSTALL_DIR}/bin/curl
+  LOG_CONFIGURE     ON
+  LOG_BUILD         ON
+  LOG_INSTALL       ON
+)
+
 
 # Add dependency so curl installation happens during build
-add_dependencies(cylibcurl install_curl)
+add_dependencies(cylibcurl curl_ep)
 
 # Create interface library for curl
 add_library(curl_interface INTERFACE)
